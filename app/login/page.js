@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { useAuth } from '../../contexts/AuthContext';
+import { authAPI } from '../../lib/api';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 
 export default function LoginPage() {
@@ -11,6 +13,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const { login } = useAuth();
   const router = useRouter();
 
   const handleSubmit = async (e) => {
@@ -19,18 +22,34 @@ export default function LoginPage() {
     setError('');
 
     try {
-      // Simulate API call - replace with actual authentication
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // For demo purposes, accept any email/password
-      if (email && password) {
-        localStorage.setItem('user', JSON.stringify({ email, name: email.split('@')[0] }));
-        router.push('/chat');
+      // Call the backend API using axios
+      const data = await authAPI.login(email, password);
+
+      if (data.success) {
+        // Store user data and token
+        console.log('🔑 Storing token:', data.data.token.substring(0, 20) + '...');
+        console.log('🔑 Token length:', data.data.token.length);
+        console.log('🔑 Token parts:', data.data.token.split('.').length);
+        
+        localStorage.setItem('user', JSON.stringify(data.data.user));
+        localStorage.setItem('token', data.data.token);
+        
+        // Verify token was stored correctly
+        const storedToken = localStorage.getItem('token');
+        console.log('🔑 Stored token:', storedToken ? storedToken.substring(0, 20) + '...' : 'No token');
+        console.log('🔑 Stored token length:', storedToken ? storedToken.length : 0);
+        
+        // Update auth context
+        const result = await login(email, password);
+        if (result.success) {
+          router.push('/chat');
+        }
       } else {
-        setError('Please fill in all fields');
+        setError(data.message || 'Login failed. Please try again.');
       }
     } catch (err) {
-      setError('Login failed. Please try again.');
+      console.error('Login error:', err);
+      setError(err.message || 'Login failed. Please check your connection and try again.');
     } finally {
       setIsLoading(false);
     }
